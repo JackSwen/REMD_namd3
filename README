@@ -1,0 +1,48 @@
+## A small note from the author
+To those who still love the naughty NAMD... welcome to the club.  
+May your replicas exchange smoothly and your acceptance ratios stay above 30%. 
+
+This repository provides a ready-to-use template for running explicit solvent Replica Exchange Molecular Dynamics (REMD) using NAMD 3.0 (netlrts-smp-CUDA build) on a single-node GPU machine (e.g., with NVIDIA RTX 5090).
+The template is based on the official NAMD 3.0 REMD tutorial (alanine example) but adapted for explicit solvent systems (water box + PME + NPT or NVT). It includes equilibration/minimization setup and REMD production.
+
+## Requirements
+
+- **NAMD 3.0 netlrts-smp-CUDA** build (required for single-node GPU REMD)
+  - Download from: https://www.ks.uiuc.edu/Development/Download/download.cgi?PackageName=NAMD
+  - Select **Linux-x86_64-netlrts-smp-CUDA.tar.gz**
+  - Extract it and copy `charmrun` and `namd3` (rename it as `namd3_net`) into your working directory
+NVIDIA GPU (e.g., RTX 5090) with recent drivers (CUDA 11+).
+PSF/PDB files for your system (e.g., ionized.psf, ionized.pdb).
+Toppar parameter files in a toppar/ folder.
+
+
+Included Files
+base.namd: Base MD parameters (timestep, force field, PME, GPUresident mode, etc.) — sourced by all replicas.
+remd.conf: REMD-specific settings (num_replicas, temperature ladder, steps_per_run, num_runs, output paths).
+replica.namd: Official NAMD master script for temperature exchange logic (do not modify unless adding NPT support).
+job0.config: Entry point for initial REMD run.
+exp.config: Equilibration/minimization config (for preparing restart files).
+
+
+Usage
+
+Step 1: Equilibration / Minimization (Traditional MD)
+Run namd3 exp.config 
+Extract the protein in last frame of the Equalibrium replace ionized.pdb
+
+Step 3: Analyze Results
+mkdir output
+(cd output; mkdir 0 1 2 3 4 5 6 7)
+./charmrun ./namd3_net ++local +p8 +replicas 8 +devices 0 +ignoresharing job0.config +stdout output/%d/job0.%d.log > remd.log
+
+Important Notes
+
+Equilibration/Minimization First
+Always run equilibration/minimization in exp.config (traditional single-replica MD) before REMD. This relaxes the system and prevents "atoms moving too fast" errors. Use the final restart files (out/1.restart.*) as input for REMD (already set in base.namd).
+Always Use charmrun for Single-Node REMD
+Use ./charmrun for single-machine runs (with ++local). Do not use mpirun — the tutorial uses it for clusters/multi-node, but on a single node it causes partition errors or segfaults. charmrun is faster and more stable for netlrts-smp-CUDA.
+
+References
+NAMD 3.0 User Guide: Replica Exchange (node67.html)
+Official example: lib/replica/example
+Feel free to fork and customize for your protein! If you add your results or analysis scripts, it could be useful for others.
